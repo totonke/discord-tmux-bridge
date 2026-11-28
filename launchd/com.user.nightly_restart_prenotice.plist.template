@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- 夜間リスタートの「予告」段（3:30）。常駐 Claude に引き継ぎ保存を依頼する。
+         {{NIGHTLY_SCRIPT}} と {{LOG_DIR}} は install.sh が実際のパスに置換して
+         ~/Library/LaunchAgents/com.user.nightly_restart_prenotice.plist として設置する。
+         （launchd の plist は ~ や環境変数を展開しないため、絶対パスの焼き込みが必要）
+
+         ⚠️ これは「予告するだけ」で、再起動はしない。実際に再起動するかどうかは
+            30 分後の execute 段がゲートを見て決める（引き継ぎ未完なら実行されない）。
+
+         手動アンインストール:
+           launchctl bootout gui/$(id -u)/com.user.nightly_restart_prenotice
+           rm ~/Library/LaunchAgents/com.user.nightly_restart_prenotice.plist -->
+    <key>Label</key>
+    <string>com.user.nightly_restart_prenotice</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{NIGHTLY_SCRIPT}}</string>
+        <string>prenotice</string>
+    </array>
+    <!-- 毎日 3:30。RunAtLoad は付けない（登録した瞬間に予告が飛ぶのを防ぐ） -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>3</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+    <!-- ログは秘密を含まない設計なので macOS 標準のログ置き場に出す -->
+    <key>StandardOutPath</key>
+    <string>{{LOG_DIR}}/nightly_restart.launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{LOG_DIR}}/nightly_restart.launchd.err</string>
+</dict>
+</plist>

@@ -1,0 +1,24 @@
+# 翻訳フォロワー（AI 投稿への日本語直訳 reply）を常駐させるテンプレート（Linux / systemd ユーザーユニット版）。
+# macOS 版（launchd/com.user.discord_translate.plist.template）に相当する。
+# {{TRANSLATE_SCRIPT}} と {{LOG_DIR}} は install_linux.sh が実際のパスに置換して
+# ~/.config/systemd/user/discord-translate.service として設置する。
+#
+# 手動アンインストール:
+#   systemctl --user disable --now discord-translate.service
+#   rm ~/.config/systemd/user/discord-translate.service
+
+[Unit]
+Description=Discord translate follower (AI posts -> literal translation reply)
+After=network-online.target discord-bridge.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart={{TRANSLATE_SCRIPT}}
+Restart=always
+RestartSec=5
+StandardOutput=append:{{LOG_DIR}}/discord_translate.log
+StandardError=append:{{LOG_DIR}}/discord_translate.err
+
+[Install]
+WantedBy=default.target

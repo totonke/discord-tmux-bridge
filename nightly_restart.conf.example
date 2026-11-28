@@ -1,0 +1,100 @@
+# nightly_restart.conf — 夜間リスタートの設定
+#
+# 置き場所: ~/.claude/nightly_restart.conf
+#   （discord_bridge.conf と違って ~/.llm-secrets/ ではない。秘密を一切持たないため、
+#     状態ファイル〔マーカー・予告時刻・last_invocation.txt〕と同じ ~/.claude/ に置く）
+#
+# このファイルは無くても動く（下と同じ既定値が使われる）。
+# 実行のたびに読み直すので、書き換えれば次の 3:30 / 4:00 から即反映される
+# （launchd の再登録は不要）。
+
+# 全体スイッチ。"on" 以外なら予告も実行も一切しない
+NIGHTLY_ENABLED="on"
+
+# 対象 AI の並び。ここに無い AI には一切触らない
+NIGHTLY_AIS="claude agy codex gemma"
+
+# ---- AI 別スイッチ ---------------------------------------------------
+# Claude 以外は既定 off。INSTALL_NIGHTLY=1 を叩いた瞬間に、同意していない AI の
+# 会話まで毎朝消えることを避けるため（使うときだけ "on" にする）
+NIGHTLY_CLAUDE="on"
+NIGHTLY_AGY="off"
+NIGHTLY_CODEX="off"
+NIGHTLY_GEMMA="off"
+
+# ---- AI 別モード -----------------------------------------------------
+# handoff … 3:30 に予告 → 引き継ぎマーカー ＋ アイドル の両方を求める（最も厳しい）
+# idle    … 予告なし。アイドルのみで再起動する
+# always  … ゲートなし。無条件で毎晩作り直す
+#
+# Claude は handoff 固定（ここで緩められると「引き継がずに消える」事故になるため、
+# NIGHTLY_CLAUDE_MODE を書いても無視される）。
+# agy / codex を handoff へ「昇格」させることはできる＝引き継ぎを書けるか試したいとき用
+NIGHTLY_AGY_MODE="idle"
+NIGHTLY_CODEX_MODE="idle"
+NIGHTLY_GEMMA_MODE="always"
+
+# アイドル判定の閾値（分）。直近の利用がこれより新しければ「まだ使っている」とみなして
+# 再起動しない（深夜作業を巻き込まないため）。
+# 判定に使う情報源は AI で違う:
+#   claude … ~/.claude/last_invocation.txt（hook が毎メッセージ更新する）
+#   その他 … tmux の #{session_activity}（hook が無いため）
+NIGHTLY_IDLE_MINUTES="30"
+
+# 予告を投入する tmux セッション名。既定は Claude が claude-discord、他は AI 名そのまま。
+# 本番を触らずに動作確認したいとき、使い捨てセッション名に差し替えるために用意してある
+#NIGHTLY_SESSION="claude-discord"
+#NIGHTLY_SESSION_AGY="agy"
+#NIGHTLY_SESSION_CODEX="codex"
+#NIGHTLY_SESSION_GEMMA="gemma"
+
+# ---- Linux / Raspberry Pi 用（N4）-------------------------------------
+# Claude 常駐の再起動コマンド。macOS では書かない（空のまま＝従来どおり
+# launchctl kickstart -k を使う）。
+# Linux の既定は「systemctl --user restart claude-discord-resident.service」＝
+# Claude 常駐を systemd ユーザーユニットで管理している前提。ユニット名が違う・
+# tmux 直起動など常駐方式が違う場合は、ここに実コマンドを明示する（sh -c で実行される）
+#   例1: ユニット名が違う場合
+#     NIGHTLY_CLAUDE_RESTART_CMD="systemctl --user restart my-claude.service"
+#   例2: tmux 直起動（systemd 管理でない）場合
+#     NIGHTLY_CLAUDE_RESTART_CMD="/home/pi/discord-tmux-bridge/scripts/ai_session.sh claude restart"
+#     （この場合は discord_bridge.conf に BRIDGE_CMD_claude="実際の claude 起動コマンド" も必要）
+#NIGHTLY_CLAUDE_RESTART_CMD=""
+
+# ---- Discord 通知（N3・2026-09-25）-----------------------------------
+# execute（4:00）の結果を Discord へ 1 通だけ投げる。中身は AI ごとに 1 行
+# （再起動した / スキップ（理由）/ 失敗）。朝起きて「昨夜どうなったか」を
+# Discord だけで分かるようにするための機能。
+#   * off にすると log だけになる（log は常に書かれる）
+#   * NIGHTLY_ENABLED="off" の夜は通知も出さない（本人が止めている状態で
+#     毎晩通知が来るのはノイズ。状態は !nightly status で見る）
+#   * webhook が見つからない場合は log に警告を残す（黙って諦めない）
+#NIGHTLY_NOTIFY="on"
+#
+# 通知先 webhook を書いたファイル。空なら
+#   $BRIDGE_SECRETS_DIR/discord_webhook_nightly.txt（あれば）
+#   → 無ければ ai-reply 用の共通 webhook（discord_webhook_ai_reply.txt）
+# の順で探す。専用の部屋に流したいときだけ nightly 用を作る
+#NIGHTLY_WEBHOOK_FILE=""
+
+# ---- クラッシュ即復旧（Linux/systemd の Type=forking PID追跡ロスト対策）----
+# execute（4:00）の時点でセッションが既に落ちている（クラッシュ済み）AI について、
+# ゲート（引き継ぎ確認／アイドル確認）を無視して即座に再起動するかどうか。
+# 既定は off（安全側＝停止中はユーザーが意図的に止めたとみなしてスキップ）。
+# 常駐させたい AI（このPiでは claude 1つ）だけ on にする。
+#   例: このPiで claude を常駐運用する場合
+#     NIGHTLY_CRASH_RECOVER_CLAUDE="on"
+#   常駐先を agy に乗り換える場合はこちらに on を移す（claude 側は外すか off に）
+#     NIGHTLY_CRASH_RECOVER_AGY="on"
+#NIGHTLY_CRASH_RECOVER_CLAUDE="off"
+#NIGHTLY_CRASH_RECOVER_AGY="off"
+#NIGHTLY_CRASH_RECOVER_CODEX="off"
+#NIGHTLY_CRASH_RECOVER_GEMMA="off"
+
+# ---- 未使用スキップ（起動してから誰も使っていない AI は予告も再起動もしない）----
+# 既定 on（2026-11-15〜）。判定できないとき（記録ファイルが無い等）は従来どおり再起動する。
+# 全体の既定を変える: NIGHTLY_SKIP_IF_UNUSED_DEFAULT="off"
+# 特定の AI だけ毎晩再起動したい: NIGHTLY_SKIP_IF_UNUSED_<AI 名大文字>="off"
+#NIGHTLY_SKIP_IF_UNUSED_DEFAULT="on"
+#NIGHTLY_SKIP_IF_UNUSED_CLAUDE="on"
+#NIGHTLY_UNUSED_MARGIN_SECONDS="3600"

@@ -1,0 +1,11 @@
+# 夜間リスタートの「予告」段（3:30）。handoff モードの AI に引き継ぎを依頼する。
+# {{NIGHTLY_SCRIPT}} は install_nightly_linux.sh が実際のパスに置換して
+# ~/.config/systemd/user/nightly-restart-prenotice.service として設置する。
+#
+# Type=oneshot ＝ 常駐ではなく「1 回実行して終わる」ジョブ（タイマーから起動される）。
+[Unit]
+Description=nightly restart prenotice (3:30 handoff notice)
+
+[Service]
+Type=oneshot
+ExecStart={{NIGHTLY_SCRIPT}} prenotice

@@ -1,0 +1,23 @@
+[Unit]
+# discord-tmux-bridge 入力側ブリッジ（Linux/systemd 版・launchd の代替）
+# 元: launchd/com.user.discord_bridge.plist.template
+Description=Discord to tmux input bridge (agy / codex rooms)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=LANG=en_US.UTF-8
+Environment=SHELL=/bin/bash
+Environment=BRIDGE_SECRETS_DIR=%h/.llm-secrets
+ExecStart=%h/discord-tmux-bridge/scripts/discord_bridge.sh
+Restart=always
+RestartSec=10
+StartLimitIntervalSec=300
+StartLimitBurst=5
+# ログは秘密を含まない設計。journalctl --user -u discord-bridge で見る
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

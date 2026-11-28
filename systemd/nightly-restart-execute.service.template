@@ -1,0 +1,9 @@
+# 夜間リスタートの「実行」段（4:00）。ゲート（マーカー＋アイドル）を通った AI だけ
+# 再起動する。{{NIGHTLY_SCRIPT}} は install_nightly_linux.sh が実際のパスに置換して
+# ~/.config/systemd/user/nightly-restart-execute.service として設置する。
+[Unit]
+Description=nightly restart execute (4:00 gated restart)
+
+[Service]
+Type=oneshot
+ExecStart={{NIGHTLY_SCRIPT}} execute

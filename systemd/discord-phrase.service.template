@@ -1,0 +1,26 @@
+# フレーズ提案フォロワー（本人の日本語投稿への英語言い換え reply）を常駐させるテンプレート
+# （Linux / systemd ユーザーユニット版）。macOS 版（launchd/com.user.discord_phrase.plist.template）に相当する。
+# {{PHRASE_SCRIPT}} と {{LOG_DIR}} は install_linux.sh が実際のパスに置換して
+# ~/.config/systemd/user/discord-phrase.service として設置する。
+# 翻訳フォロワーとは別ユニットにしてある＝ローカル LLM の推論が重い・詰まっても、
+# 実運用中の翻訳フォロワーに影響させないため（macOS 版と同じ設計意図）。
+#
+# 手動アンインストール:
+#   systemctl --user disable --now discord-phrase.service
+#   rm ~/.config/systemd/user/discord-phrase.service
+
+[Unit]
+Description=Discord phrase-suggestion follower (own JP posts -> EN phrasing reply)
+After=network-online.target discord-bridge.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart={{PHRASE_SCRIPT}}
+Restart=always
+RestartSec=5
+StandardOutput=append:{{LOG_DIR}}/discord_phrase.log
+StandardError=append:{{LOG_DIR}}/discord_phrase.err
+
+[Install]
+WantedBy=default.target

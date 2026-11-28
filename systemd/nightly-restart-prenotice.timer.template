@@ -1,0 +1,17 @@
+# 3:30 に nightly-restart-prenotice.service を起こすタイマー（launchd の
+# StartCalendarInterval に相当）。install_nightly_linux.sh が
+# ~/.config/systemd/user/nightly-restart-prenotice.timer として設置する。
+#
+# Persistent=true ＝ 発火時刻に電源が落ちていた場合、次回起動時に 1 回だけ補完実行する
+# （launchd に無い機能。Pi は Mac mini と違い電源断があり得るため必須）。
+# 補完実行が昼間になっても、execute 側のゲート判定（マーカー＋アイドル）が通常どおり
+# 働くので、作業中のセッションを巻き込むことはない（fail-safe は script 側にある）。
+[Unit]
+Description=nightly restart prenotice timer (3:30)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

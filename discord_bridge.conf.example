@@ -1,0 +1,188 @@
+# discord_bridge.conf — Discord ⇄ tmux ブリッジの設定ファイル（シェル形式）
+#
+# 置き場所: ~/.llm-secrets/discord_bridge.conf（install.sh が chmod 600 で設置します）
+# ⚠️ BRIDGE_BOT_TOKEN は秘密情報です。このファイルを共有・コミット・スクリーンショットしないこと。
+# 変更したら反映に再起動が必要: launchctl kickstart -k gui/$(id -u)/com.user.discord_bridge
+
+# ---- 必須 ----
+
+# Discord bot のトークン
+# 取得: https://discord.com/developers/applications → 対象アプリ → Bot → Reset Token
+BRIDGE_BOT_TOKEN="ここにbotトークンを貼る"
+
+# 自分の Discord ユーザー ID（数字のみ）
+# 取得: Discord の設定 → 詳細設定 → 開発者モードを ON → 自分のアイコンを右クリック →「ユーザーIDをコピー」
+# この ID の投稿だけが AI に届く（他人・bot・webhook の投稿は無視される＝安全の要）
+BRIDGE_ALLOWED_USER_ID="ここに自分のユーザーIDを貼る"
+
+# 部屋の定義: スペース区切りで <AI名>=<チャンネルID> を並べる（1 部屋でも複数でも OK）
+# ・AI 名に使えるのは英数字と _ のみ。AI 名がそのまま tmux セッション名・起動コマンドになる
+# ・チャンネル ID の取得: 開発者モード ON の状態で部屋を右クリック → 「チャンネルIDをコピー」
+# 例: BRIDGE_ROOMS="agy=123456789012345678 codex=234567890123456789"
+BRIDGE_ROOMS="ここに部屋定義を書く"
+
+# ---- 任意 ----
+
+# AI 名と実際の起動コマンドが違う場合だけ上書きする（省略時は AI 名＝コマンド）
+# 例: gemini という部屋で「gemini -m gemini-2.5-pro」を起動したい場合
+# BRIDGE_CMD_gemini="gemini -m gemini-2.5-pro"
+# 例: gemma という部屋でローカル LLM（Ollama の対話 REPL）を起動したい場合
+#     （応答検出は capture 経路。reply_capture.sh が ollama のプロンプト ">>> " に対応済み。
+#       思考モード持ちモデルは --think=false 推奨＝思考トレースが Discord に投稿されるのを抑止。
+#       gemma-brain は Modelfile で基礎プロファイルを焼き込んだ派生モデル＝ai-config/ollama/ 参照）
+# BRIDGE_CMD_gemma="ollama run gemma-brain --think=false"
+
+# AI 名ごとの起動ディレクトリ（省略時: 呼び出し元プロセスの cwd をそのまま継承＝従来どおり）。
+# ノート保管庫 を主戦場にする AI をそこで起動すれば、その AI の CLI が持つ「起動ディレクトリ配下の
+# 設定ファイルを自動で読む」仕組み（Gemini CLI/Antigravity の GEMINI.md 探索・Codex の
+# root→cwd 連結 等）が ノート保管庫 ルートに対しても効くようになる。指定先が存在しないディレクトリ
+# なら警告を出して既定の cwd にフォールバックする（fail-safe）
+# BRIDGE_CWD_agy="/path/to/ノート保管庫-root"
+
+# 返信ミラーの出力先ディレクトリ（省略時: ~/.local/share/ai-reply）
+# Obsidian ノート保管庫 など同期フォルダの中を指定すれば、スマホのノートアプリからも返信全文を読める
+# BRIDGE_REPLY_DIR="$HOME/Documents/MyVault/_ai-reply"
+
+# Discord から届いた添付ファイルの保存先（省略時: ~/.local/share/ai-attachments/<AI名>/）
+# AI にはダウンロード先のローカルパスが "[添付: /path/to/file]" の形で通知される
+# BRIDGE_ATTACHMENT_DIR="$HOME/.local/share/ai-attachments"
+
+# プリアンブル注入ファイル（Discord で !preamble on/off で切り替え。長さはユーザー文字数制限に含まれない）
+# AI 別設定を優先し、なければ共通設定（BRIDGE_PREAMBLE）にフォールバック
+# 内容の作り方は repo の preamble.example.txt を参照（短く・ポインタ型・目安 20 行以内）
+# ⚠️ 置き場所の条件: launchd 配下の bridge が読める場所（クラウド同期フォルダは
+#    macOS のフルディスクアクセス (FDA: Full Disk Access) 制限で読めないことがある）
+# BRIDGE_PREAMBLE_agy="$HOME/path/to/agy_preamble.txt"
+# BRIDGE_PREAMBLE_codex="$HOME/path/to/codex_preamble.txt"
+# BRIDGE_PREAMBLE="$HOME/path/to/bridge_preamble.txt"          # 全 AI 共通フォールバック
+
+# プリアンブルの注入方式（省略時: gap）
+#   gap    = 前回メッセージから閾値秒以上空いた最初のメッセージにだけ前置（既定）。
+#            長期常駐でルールが会話履歴の奥へ流れた頃合いに再注入する。
+#            毎回前置しないのは、圧縮コマンドを持たない AI で履歴肥大が蓄積するのを防ぐため
+#   always = ON 中は毎メッセージ前置（Claude Code の常時 hook 注入と同型。ファイルを
+#            ごく小さく保てるなら選択肢になる）
+# BRIDGE_PREAMBLE_MODE="gap"           # 全 AI 共通
+# BRIDGE_PREAMBLE_MODE_codex="always"  # AI 別上書き
+# gap 方式の閾値秒（省略時: 3600 = 1 時間）
+# BRIDGE_PREAMBLE_GAP="3600"           # 全 AI 共通
+# BRIDGE_PREAMBLE_GAP_agy="7200"       # AI 別上書き
+
+# ---- 翻訳フォロワー（translate_follower.sh）----
+# AI の投稿（bot / webhook 由来）を機械翻訳して「📝 直訳：」reply を付ける常駐スクリプトの設定。
+# ここに書いた部屋だけが対象（bridge の BRIDGE_ROOMS とは独立。#english のように
+# 入力ブリッジ対象でない部屋も指定できる。bot がその部屋を閲覧・送信できることが前提）
+# 部屋の追加・削除は再起動が必要: launchctl kickstart -k gui/$(id -u)/com.user.discord_translate
+# BRIDGE_TRANSLATE_ROOMS="english=123456789012345678"
+#
+# ⚠️ 既に対象になっている部屋の ON/OFF だけなら、conf 編集も再起動も不要。
+#    対象部屋でそのまま打てるライブコマンドがある（許可ユーザー BRIDGE_ALLOWED_USER_ID 限定）:
+#      !translate       全部屋の ON/OFF と現在の設定を表示
+#      !translate on    その部屋の翻訳を ON
+#      !translate off   その部屋の翻訳を OFF（常駐は継続・他の部屋は影響なし）
+#    状態は $BRIDGE_SECRETS_DIR/discord_translate_disabled_<部屋名> の有無で持つ
+#    （フラグ「無し」＝ON。BRIDGE_TRANSLATE_ROOMS に書いた時点で opt-in 済みのため既定 ON）
+
+# 訳先言語の既定（省略時: ja）。部屋別に上書きしたい時は BRIDGE_TRANSLATE_TARGET_<部屋名>
+# を追加で書く（部屋名は BRIDGE_TRANSLATE_ROOMS の左辺と同じもの）。例: #general だけ英訳したい場合
+# BRIDGE_TRANSLATE_TARGET="ja"
+# BRIDGE_TRANSLATE_TARGET_general="en"
+
+# 翻訳エンジンのフォールバック列（左から順に試す。translate-shell の -e に渡る値。省略時: google bing）
+# google が非公式エンドポイントのため止まったら bing 先頭に入れ替える
+# BRIDGE_TRANSLATE_ENGINE="google bing"
+
+# ポーリング間隔・秒（省略時: 10）
+# BRIDGE_TRANSLATE_INTERVAL="10"
+
+# 日本語比率ガード（省略時: 0.2）＝訳先が ja の部屋で、本文の日本語文字（ひらがな・カタカナ・漢字）
+# 比率がこの値以上なら「AI が既に日本語で書いた」とみなして翻訳しない（二重翻訳防止）
+# BRIDGE_TRANSLATE_SKIP_JA_RATIO="0.2"
+
+# 逆方向（訳先が en）のガード（省略時: 0.1）＝日本語文字比率がこの値未満なら
+# 「訳す日本語が入っていない（英語だけ・コードだけの投稿）」とみなして翻訳しない
+# BRIDGE_TRANSLATE_MIN_JA_RATIO="0.1"
+
+# これより長い投稿は訳さない暴走ガード（省略時: 4000）。切り詰め（truncate）はしない
+# （どこで切れたか分からない訳文は「読める追記」でなくなるため）
+# BRIDGE_TRANSLATE_MAX_CHARS="4000"
+
+# 全エンジン失敗時のリトライ（実測で google/bing が数秒差で同時失敗する場面があったため）。
+# 全滅後に RETRY_WAIT 秒待って ENGINES をもう 1 周、を RETRY 回繰り返す。
+# RETRY=0 でリトライ無し（旧挙動）に戻せる。失敗しても利用者への通知は出さずログのみ（無意識優先）
+# BRIDGE_TRANSLATE_RETRY="1"
+# BRIDGE_TRANSLATE_RETRY_WAIT="5"
+
+# ---- フレーズ提案フォロワー（phrase_follower.sh）----
+# **本人（BRIDGE_ALLOWED_USER_ID）の日本語投稿**をローカル LLM（Ollama）に渡して、
+# 「実際に使う自然な英語表現」を 2〜3 個生成し「💬 英語で言うなら：」reply を付ける常駐スクリプトの設定。
+# 翻訳フォロワー（AI の投稿が対象・📝）とは対象も処理も別物で、別の常駐ジョブとして動く。
+# 部屋の追加・削除は再起動が必要: launchctl kickstart -k gui/$(id -u)/com.user.discord_phrase
+#
+# 前提: Ollama が常駐していること（brew install ollama ＋ brew services start ollama）。
+#       brew services にしておけばログイン時に自動で上がる（確認: brew services list | grep ollama）。
+#       手動の ollama serve だけだと再起動後に止まっていて、フォロワーは
+#       10 秒ごとに HTTP 000 をログに吐き続ける。モデルは事前に ollama pull で入れておく
+# BRIDGE_PHRASE_ROOMS="english=123456789012345678"
+#
+# ⚠️ 既に対象になっている部屋の ON/OFF だけなら、conf 編集も再起動も不要。
+#    対象部屋でそのまま打てるライブコマンドがある（許可ユーザー BRIDGE_ALLOWED_USER_ID 限定）:
+#      !phrase       全部屋の ON/OFF と現在の設定を表示
+#      !phrase on    その部屋のフレーズ提案を ON
+#      !phrase off   その部屋のフレーズ提案を OFF（常駐は継続・他の部屋は影響なし）
+#    状態は $BRIDGE_SECRETS_DIR/discord_phrase_disabled_<部屋名> の有無で持つ
+#    （フラグ「無し」＝ON。翻訳フォロワーと同じ流儀）
+
+# Ollama のモデル名（省略時: gemma4:e4b）
+# ⚠️ persona を焼き込んだ派生モデル（gemma-brain 等）は使わないこと。SYSTEM プロンプトと
+#    TEMPLATE が上書きされており、出力形式の指示が通りにくい。素のモデルを指定する。
+#    なお gemma-brain は gemma4:e4b と同じ重みファイルを参照する派生なので、
+#    両方を使ってもメモリ上のモデルは 1 つ（実測 3.3 GB）＝載せ替えは起きない（2026-09-24 実測）
+# BRIDGE_PHRASE_MODEL="gemma4:e4b"
+
+# Ollama のエンドポイント（省略時: http://localhost:11434）
+# BRIDGE_PHRASE_URL="http://localhost:11434"
+
+# ポーリング間隔・秒（省略時: 10）
+# BRIDGE_PHRASE_INTERVAL="10"
+
+# 提案する個数（省略時: 3）。作者の英語学習ルール の「2〜3 個」に対応
+# BRIDGE_PHRASE_COUNT="3"
+
+# 日本語比率ガード（省略時: 0.1）＝本文の日本語文字（ひらがな・カタカナ・漢字）比率が
+# この値未満なら「言い換える日本語が入っていない（英語だけ・コードだけの投稿）」とみなして提案しない。
+# ``` フェンスで囲んだコードは判定前に落とすので、コードだけの投稿はここで自然に弾かれる
+# BRIDGE_PHRASE_MIN_JA_RATIO="0.1"
+
+# これより長い投稿は提案しない暴走ガード（省略時: 1000）。翻訳（4000）より短いのは、
+# 長文全体の言い換えは提案として読めるものにならず、推論時間だけが伸びるため
+# BRIDGE_PHRASE_MAX_CHARS="1000"
+
+# Ollama 1 回あたりの待ち時間上限・秒（省略時: 120）
+# 実測（Mac mini / gemma4:e4b・モデルが載っている状態）: 1 行の投稿で約 4 秒、
+# 267 字の投稿で約 16 秒。コールドスタート（30 分以上使っていない）はこれにモデルの
+# 読み込み約 12 秒が乗る
+# BRIDGE_PHRASE_TIMEOUT="120"
+
+# Ollama がモデルをメモリに載せたままにする時間（省略時: 30m）。
+# 短くするとメモリは空くが、投稿のたびにコールドスタート（約 12 秒のロード）を払う
+# BRIDGE_PHRASE_KEEP_ALIVE="30m"
+
+# 生成させるトークン数の上限（省略時: 1000）。
+# 各候補が入力全体をカバーする設計なので、必要量はおよそ「英訳の長さ × 提案数」になる。
+# 上限に当たると候補が途中で切れるが、切れた場合は
+# 「生成が num_predict=... の上限に達して途中で切れました」がログに出るので気付ける。
+# 提案数（BRIDGE_PHRASE_COUNT）や対象の長さ（BRIDGE_PHRASE_MAX_CHARS）を増やす時はここも上げる
+# BRIDGE_PHRASE_NUM_PREDICT="1000"
+
+# 英語→英語（英語で書いた投稿に「もっと自然な英語」を付ける。部屋ごとに !phrase en on／off・既定 ON）
+# 「英語で書いた」とみなす条件＝ラテン文字の割合がこれ以上（省略時: 0.6）かつ単語数がこれ以上（省略時: 3）
+# BRIDGE_PHRASE_EN_MIN_LATIN_RATIO="0.6"
+# BRIDGE_PHRASE_EN_MIN_WORDS="3"
+
+# 中国語（提案の下に台湾の繁体字＋ピンイン＋注音を付ける。部屋ごとに !phrase zh on／off・既定 ON）
+# 読みは scripts/zh_reading.py が pypinyin で付ける。その Python（venv）の場所（省略時: 下の値）。
+# 無ければ中国語の文だけ出して、ログに理由が残る。作り方:
+#   python3 -m venv ~/.local/share/discord-tmux-bridge/zh-venv
+#   ~/.local/share/discord-tmux-bridge/zh-venv/bin/pip install pypinyin==0.55.0 opencc-python-reimplemented==0.1.7
+# BRIDGE_PHRASE_ZH_PYTHON="$HOME/.local/share/discord-tmux-bridge/zh-venv/bin/python"

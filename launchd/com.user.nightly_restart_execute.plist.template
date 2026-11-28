@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- 夜間リスタートの「実行」段（4:00）。2 つのゲートを両方通ったときだけ再起動する。
+         {{NIGHTLY_SCRIPT}} と {{LOG_DIR}} は install.sh が実際のパスに置換して
+         ~/Library/LaunchAgents/com.user.nightly_restart_execute.plist として設置する。
+
+         ゲート（AND）:
+           A. 3:30 の予告より新しい引き継ぎマーカーがある
+           B. 直近 NIGHTLY_IDLE_MINUTES 分、利用されていない
+         どちらか欠ければ何もせずログに理由を残す（fail-safe）。
+
+         手動アンインストール:
+           launchctl bootout gui/$(id -u)/com.user.nightly_restart_execute
+           rm ~/Library/LaunchAgents/com.user.nightly_restart_execute.plist -->
+    <key>Label</key>
+    <string>com.user.nightly_restart_execute</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{NIGHTLY_SCRIPT}}</string>
+        <string>execute</string>
+    </array>
+    <!-- 毎日 4:00（予告の 30 分後）。RunAtLoad は付けない＝登録直後に走らせない。
+         Mac mini は 24h 稼働なのでスリープ中の取りこぼしは考えなくてよい
+         （Pi へ展開する N4 では systemd timer の Persistent=true で補完する） -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>4</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>{{LOG_DIR}}/nightly_restart.launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{LOG_DIR}}/nightly_restart.launchd.err</string>
+</dict>
+</plist>

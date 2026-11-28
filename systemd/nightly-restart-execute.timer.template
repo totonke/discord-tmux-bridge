@@ -1,0 +1,12 @@
+# 4:00（予告の 30 分後）に nightly-restart-execute.service を起こすタイマー。
+# install_nightly_linux.sh が ~/.config/systemd/user/nightly-restart-execute.timer
+# として設置する。Persistent=true の意味は prenotice.timer 側のコメントを参照。
+[Unit]
+Description=nightly restart execute timer (4:00)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

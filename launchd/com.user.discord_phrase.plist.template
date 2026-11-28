@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- フレーズ提案フォロワー（本人の日本語投稿への英語言い換え reply）を常駐させるテンプレート。
+         {{PHRASE_SCRIPT}} と {{LOG_DIR}} は install.sh が実際のパスに置換して
+         ~/Library/LaunchAgents/com.user.discord_phrase.plist として設置する。
+         （launchd の plist は ~ や環境変数を展開しないため、絶対パスの焼き込みが必要）
+         翻訳フォロワー（com.user.discord_translate）とは別ジョブにしてある＝
+         ローカル LLM の推論が重い・詰まっても、実運用中の翻訳フォロワーに影響させないため。
+         手動アンインストール:
+           launchctl bootout gui/$(id -u)/com.user.discord_phrase
+           rm ~/Library/LaunchAgents/com.user.discord_phrase.plist -->
+    <key>Label</key>
+    <string>com.user.discord_phrase</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{PHRASE_SCRIPT}}</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <!-- ログは秘密を含まない設計なので、macOS 標準のログ置き場に出す
+         （秘密ディレクトリ配下だと AI アシスタントからデバッグ閲覧できないため） -->
+    <key>StandardOutPath</key>
+    <string>{{LOG_DIR}}/discord_phrase.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{LOG_DIR}}/discord_phrase.err</string>
+</dict>
+</plist>

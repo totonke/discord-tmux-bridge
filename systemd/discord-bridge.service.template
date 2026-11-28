@@ -1,0 +1,26 @@
+# Discord 入力ブリッジ（CLI AI への遠隔指示）を常駐させるテンプレート（Linux / systemd ユーザーユニット版）。
+# macOS 版（launchd/com.user.discord_bridge.plist.template）に相当する。
+# {{BRIDGE_SCRIPT}} と {{LOG_DIR}} は install_linux.sh が実際のパスに置換して
+# ~/.config/systemd/user/discord-bridge.service として設置する。
+#
+# 手動アンインストール:
+#   systemctl --user disable --now discord-bridge.service
+#   rm ~/.config/systemd/user/discord-bridge.service
+
+[Unit]
+Description=Discord tmux bridge (input side: room -> tmux session)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart={{BRIDGE_SCRIPT}}
+# launchd の KeepAlive=true と同じ意図＝落ちたら常に再起動する
+Restart=always
+RestartSec=5
+# ログは秘密を含まない設計なので固定パスに出す（AI アシスタントがデバッグ閲覧できるように）
+StandardOutput=append:{{LOG_DIR}}/discord_bridge.log
+StandardError=append:{{LOG_DIR}}/discord_bridge.err
+
+[Install]
+WantedBy=default.target
