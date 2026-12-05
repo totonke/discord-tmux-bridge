@@ -20,6 +20,10 @@ Discord の部屋にメッセージを書くだけで、自宅の Mac（また�
 
 Claude Code には Anthropic 公式の **Discord channels プラグイン**があります（`/plugin install discord@claude-plugins-official`、[公式ドキュメント](https://code.claude.com/docs/en/channels)）。Claude Code だけを Discord とつなぐなら、まず公式を試すのが一番簡単です。
 
+**このブリッジは Discord 専用です**（Discord の API を直接使っていて、MCP は使っていません）。Discord 以外の連絡手段で Claude Code を使いたいときも、公式の channels が向いています。公式は MCP（AI が外部の道具とつながる共通の仕組み）で作られていて、Telegram・Discord・iMessage が使えます。自作の連携も作れます。ただし research preview（仕様が変わる可能性あり）で、claude.ai か Console の API キーでのログインが必要です（Bedrock などでは使えません）。最新の対応状況は公式ドキュメントで確認してください。
+
+**作者の使い分け**：Claude Code は公式プラグイン（MCP）、Codex・Antigravity・Gemini CLI など**ほかの AI はこのブリッジ**で、同じ Discord の中で併用しています。**Claude Code だけを使う人は、まず公式プラグインで足ります**（このブリッジは必須ではありません）。
+
 このブリッジが向いているのは、次のような場合です。
 
 | やりたいこと | 公式プラグイン | このブリッジ |
@@ -48,6 +52,7 @@ Claude Code には Anthropic 公式の **Discord channels プラグイン**が�
 
 ## 秘密の扱い（重要）
 
+- **bot は自分で作ります**（作り方と注意は [docs/README.md](docs/README.md) の「セットアップ 1」）。ほかの人と bot やトークンを共有しません
 - **bot のトークンと webhook URL は秘密**です。repo の中に置かず、`~/.llm-secrets/`（既定）に置きます。`discord_bridge.conf` の実物は git に入れません。入れるのは `discord_bridge.conf.example`（ひな型）だけです
 - 動くのは **自分の Discord ユーザー ID（`BRIDGE_ALLOWED_USER_ID`）の投稿だけ**です。他の人の投稿には反応しません
 - 部屋に書いた内容は**全部 AI に入力されます**。雑談やメモは別の部屋に書いてください

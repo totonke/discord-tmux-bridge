@@ -42,6 +42,16 @@
 6. **開発者モードを ON**: Discord アプリの設定 → 詳細設定 → 開発者モード。これで右クリックから ID をコピーできるようになる
 7. **返事用の webhook を作る**: AI 部屋の ⚙️（チャンネルの編集）→ 連携サービス → ウェブフック → 新規作成 → 「ウェブフック URL をコピー」
 
+**bot まわりの注意（作る前に読んでください）**
+
+- **bot は各自で作ります**。ほかの人と bot やトークンを共有しないでください。トークンを持つ人は、その bot が入っているサーバーを操作できます
+- **Bot ページの「Public Bot」を OFF にする**。ON のままだと、招待 URL を知った他人が、あなたの bot を別のサーバーに入れられます
+- **使うのは bot のトークンだけ**です。自分の Discord アカウントのトークンで自動化すること（セルフボット）は Discord の規約違反で、アカウント停止の対象になります
+- **トークンを再発行（Reset Token）すると、古いトークンはすぐ使えなくなります**。ブリッジは `API エラー HTTP 401` で止まります。再発行したら `~/.llm-secrets/discord_bridge.conf` の `BRIDGE_BOT_TOKEN` を書き換えて、常駐を再起動します（`launchctl kickstart -k gui/$(id -u)/com.user.<ラベル>`）
+- **トークンと webhook URL は、人に送らない・チャットに貼らない・AI にも貼らない**。漏れたら、すぐ Reset Token（webhook は作り直し）
+- MESSAGE CONTENT INTENT は「特権インテント」ですが、**100 サーバー未満の bot なら審査なし**で ON にできます（個人利用はこの範囲です）
+- 権限は上の 4 つだけにします。管理者権限は付けません（理由は「セキュリティ設計」を参照）
+
 ### 2. Mac 側の導入
 
 ```bash
@@ -123,6 +133,7 @@ AI の部屋に **`!status`** と書き込む → ✅ リアクションと「�
 
 **バイリンガル運用（英語回答＋日本語直訳）を AI に両方書かせると出力トークンが約 2 倍になります。** 翻訳フォロワー（`scripts/translate_follower.sh`）はその対策で、AI には英語だけ書かせ、日本語直訳を無料の機械翻訳（translate-shell の `trans`）で生成して**元投稿への reply「📝 直訳：」として自動投稿**します。Discord に投稿されたものを見る独立プロセスなので、**bridge 経由の AI（webhook）にも Claude 公式プラグイン（bot）にも同じ 1 機構で効きます**。
 
+- **既定では無効**です（conf に部屋を書くまで、何も訳しません）。書いた部屋は、既定で ON になります。部屋ごとに止めたいときは、その部屋で `!translate off` と打ちます（`!translate on` で戻る）
 - 有効化: conf に `BRIDGE_TRANSLATE_ROOMS="english=<チャンネルID> ..."` を書いて `./install.sh`（`brew install translate-shell` が前提）
 - 対象＝そこに書いた部屋の **bot / webhook 投稿のみ**（人間の投稿・bridge bot 自身の投稿は対象外）
 - エンジンは `BRIDGE_TRANSLATE_ENGINE`（既定 `google bing`＝左から順に試すフォールバック列）。全滅時は**ログに残してスキップするだけ**＝AI の投稿自体は影響を受けない
